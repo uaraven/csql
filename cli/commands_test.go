@@ -50,6 +50,10 @@ func TestSplitArgs(t *testing.T) {
 	g.Expect(splitArgs(`cd 'my dir'/sub`)).To(Equal([]string{"cd", "my dir/sub"}))
 	g.Expect(splitArgs(`csv --null ""`)).To(Equal([]string{"csv", "--null", ""}))
 	g.Expect(splitArgs(`cd "unclosed dir`)).To(Equal([]string{"cd", "unclosed dir"}))
+	// a quote inside a word is a literal character, unless it follows '='
+	g.Expect(splitArgs(`inspect O'Brien.csv`)).To(Equal([]string{"inspect", "O'Brien.csv"}))
+	g.Expect(splitArgs(`inspect "O'Brien.csv"`)).To(Equal([]string{"inspect", "O'Brien.csv"}))
+	g.Expect(splitArgs(`csv --null="a b" x`)).To(Equal([]string{"csv", "--null=a b", "x"}))
 }
 
 func TestShellIsCommand(t *testing.T) {

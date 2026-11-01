@@ -59,6 +59,30 @@ func TestCsvMalformedRows(t *testing.T) {
 	g.Expect(rows[0].Id()).To(Equal(0))
 	g.Expect(rows[1].Id()).To(Equal(1))
 	g.Expect(rows[1].GetByIndex(1).Value()).To(Equal(int64(4)))
+
+	// an unclosed quote swallows the rest of the file, it is an error even if malformed rows are ignored
+	g.Expect(func() { NewCsvDataSource(writeTestCsv(t, "id,name\n1,\"a\n2,b\n3,c\n")) }).
+		To(PanicWith(MatchError(ContainSubstring("data.csv"))))
+}
+
+func TestCsvWhitespaceSeparatorKeepsEmptyCells(t *testing.T) {
+	g := NewGomegaWithT(t)
+	saved := CSVSeparator
+	t.Cleanup(func() { CSVSeparator = saved })
+
+	for _, sep := range []string{`\t`, " "} {
+		g.Expect(SetCsvSeparator(sep)).To(Succeed())
+		s := string(CSVSeparator)
+		rows := NewCsvDataSource(writeTestCsv(t, "a"+s+"b"+s+"c\n1"+s+s+"3\n")).GetRows()
+		g.Expect(rows).To(HaveLen(1), sep)
+		g.Expect(rows[0].GetByIndex(2).Type()).To(Equal(TypeNull), sep)
+		g.Expect(rows[0].GetByIndex(3).Value()).To(Equal(int64(3)), sep)
+	}
+
+	// leading spaces are still trimmed with other separators
+	g.Expect(SetCsvSeparator(",")).To(Succeed())
+	rows := NewCsvDataSource(writeTestCsv(t, "a,b\n1, x\n")).GetRows()
+	g.Expect(rows[0].GetByIndex(2).Value()).To(Equal("x"))
 }
 
 func TestCsvEmptyFileMentionsFileName(t *testing.T) {

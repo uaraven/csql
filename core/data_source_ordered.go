@@ -66,6 +66,11 @@ func NewOrderByIndexL(index int, desc bool, l *errors.SourceLocation) OrderByFie
 	}
 }
 
+// IsPositional returns true if the field refers to a column of the select list by its position
+func (o OrderByField) IsPositional() bool {
+	return o.name == ""
+}
+
 // NoLimit is the limit value that disables limiting of the rows
 const NoLimit = -1
 

@@ -115,8 +115,10 @@ func (ae AstTransformer) TransformSelect(ast Select) core.DataSource {
 		}
 		source := ds
 		ds = core.NewProjectionDataSource(source, projection, ast.Projection.Distinct)
-		if len(orderBy) > 0 && !core.CanOrderBy(ds.Header(), orderBy) && core.CanOrderBy(source.Header(), orderBy) {
-			// ORDER BY refers to columns that are not in the projection: sort the source rows, then project
+		if len(orderBy) > 0 && !core.CanOrderBy(ds.Header(), orderBy) && core.CanOrderBy(source.Header(), orderBy) &&
+			!funky.AnyMatches(orderBy, core.OrderByField.IsPositional) {
+			// ORDER BY refers to columns that are not in the projection: sort the source rows, then project.
+			// Positions always refer to the select list, so they never take this path.
 			sorted := core.NewOrderedDatasource(source, orderBy, core.NoLimit)
 			ds = core.NewProjectionDataSource(sorted, projection, ast.Projection.Distinct)
 			orderBy = nil

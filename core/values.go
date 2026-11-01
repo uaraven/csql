@@ -457,6 +457,7 @@ func ParseStringToValue(value string) Value {
 }
 
 // valueKey returns a string that is equal for two values only if they have the same type and value.
+// Numbers are keyed by numeric value, so a float with an integral value has the same key as the int, like with =.
 // Strings are length-prefixed, so keys of several values can be concatenated without collisions.
 func valueKey(v Value) string {
 	switch v.Type() {
@@ -464,9 +465,14 @@ func valueKey(v Value) string {
 		str := v.Value().(string)
 		return "s" + strconv.Itoa(len(str)) + ":" + str
 	case TypeInt:
-		return "i" + v.String() + ";"
+		return "i" + strconv.FormatInt(v.Value().(int64), 10) + ";"
 	case TypeFloat:
-		return "f" + v.String() + ";"
+		f := v.Value().(float64)
+		if f == math.Trunc(f) && f >= math.MinInt64 && f < math.MaxInt64 {
+			// also turns -0 into 0
+			return "i" + strconv.FormatInt(int64(f), 10) + ";"
+		}
+		return "f" + strconv.FormatFloat(f, 'g', -1, 64) + ";"
 	case TypeBoolean:
 		return "b" + v.String() + ";"
 	default:

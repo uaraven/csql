@@ -197,11 +197,13 @@ func (s *CsqlShell) IsCommand(input string) bool {
 
 // splitArgs splits the input on whitespace. Single or double quotes group words with whitespace into one
 // argument and are removed. A quote that is never closed runs to the end of the input.
+// A quote only opens at the start of an argument or after '=' (as in --null="a b"), elsewhere it is a literal
+// character, so names like O'Brien.csv need no quoting.
 func splitArgs(input string) []string {
 	args := make([]string, 0)
 	var current strings.Builder
 	inArg := false
-	var quote rune
+	var quote, prev rune
 	for _, r := range input {
 		switch {
 		case quote != 0:
@@ -210,7 +212,7 @@ func splitArgs(input string) []string {
 			} else {
 				current.WriteRune(r)
 			}
-		case r == '"' || r == '\'':
+		case (r == '"' || r == '\'') && (!inArg || prev == '='):
 			quote = r
 			inArg = true
 		case r == ' ' || r == '\t':
@@ -223,6 +225,7 @@ func splitArgs(input string) []string {
 			current.WriteRune(r)
 			inArg = true
 		}
+		prev = r
 	}
 	if inArg {
 		args = append(args, current.String())

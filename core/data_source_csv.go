@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/uaraven/csql/util"
@@ -62,7 +63,8 @@ func NewCsvReader(r io.Reader) *csv.Reader {
 		_, _ = buffered.Discard(3)
 	}
 	csvReader := csv.NewReader(buffered)
-	csvReader.TrimLeadingSpace = true
+	// trimming would also eat a whitespace separator and merge empty cells into the next one
+	csvReader.TrimLeadingSpace = !unicode.IsSpace(CSVSeparator)
 	csvReader.Comma = CSVSeparator
 	csvReader.ReuseRecord = true
 	return csvReader
@@ -161,8 +163,10 @@ func loadCsv(csvReader *csv.Reader, header DataSourceHeader) ([]Row, error) {
 			return rows, nil
 		} else if err != nil {
 			var parseErr *csv.ParseError
-			if errors.As(err, &parseErr) && IgnoreMalformedCsvRows {
-				// skipped rows do not consume row ids
+			if errors.As(err, &parseErr) && IgnoreMalformedCsvRows &&
+				(errors.Is(err, csv.ErrFieldCount) || parseErr.StartLine == parseErr.Line) {
+				// skipped rows do not consume row ids. A quote error spanning several lines is not skipped: it is
+				// usually an unclosed quote that swallowed the following rows.
 				continue
 			} else {
 				return nil, err

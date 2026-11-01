@@ -174,8 +174,6 @@ func TestMixedTypeComparison(t *testing.T) {
 	}{
 		{NewEq(NewRowValue("empty"), NewFloatValue(1.5)), nil},
 		{NewNeq(NewRowValue("empty"), NewFloatValue(1.5)), nil},
-		{NewNeq(NewRowValue("txt"), NewFloatValue(1.5)), true},
-		{NewEq(NewRowValue("txt"), NewIntValue(7)), false},
 		{NewEq(NewRowValue("num"), NewStringValue("5")), true},
 		{NewEq(NewRowValue("num"), NewStringValue("5.0")), true},
 		{NewEq(NewStringValue("5"), NewIntValue(5)), true},
@@ -194,5 +192,14 @@ func TestMixedTypeComparison(t *testing.T) {
 		} else {
 			g.Expect(c.cond.Evaluate(ctx).Value()).To(Equal(c.expected), c.cond.String())
 		}
+	}
+
+	// a string that is not a number cannot be compared with a number, not even for equality
+	for _, cond := range []Condition{
+		NewEq(NewRowValue("txt"), NewIntValue(7)),
+		NewNeq(NewRowValue("txt"), NewFloatValue(1.5)),
+		NewLt(NewRowValue("txt"), NewIntValue(7)),
+	} {
+		g.Expect(func() { cond.Evaluate(ctx) }).To(PanicWith(MatchError(ContainSubstring("cannot compare"))), cond.String())
 	}
 }

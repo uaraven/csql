@@ -259,6 +259,8 @@ func TestOrderBy(t *testing.T) {
 	// aliases and positions still work
 	g.Expect(ids(`select id as k from ` + src + ` order by k desc limit 2`)).To(Equal(i(6, 5)))
 	g.Expect(ids(`select id from ` + src + ` order by 1 desc limit 1`)).To(Equal(i(6)))
+	// a position refers to the select list, never to a column of the source
+	g.Expect(func() { ExecuteSql(`select id from ` + src + ` order by 2`) }).To(Panic())
 
 	g.Expect(func() { ExecuteSql(`select id from ` + src + ` where id = 1 order by nope`) }).
 		To(PanicWith(MatchError(ContainSubstring("unknown column"))))
@@ -441,4 +443,52 @@ func TestAmbiguousColumnHasLocation(t *testing.T) {
 		g.Expect(csqlErr.Location).ToNot(BeNil())
 	}()
 	ExecuteSql(`select id from ` + src + ` x join ` + src + ` y on x.id = y.id`)
+}
+
+func TestEqualNumbersHaveEqualKeys(t *testing.T) {
+	g := NewGomegaWithT(t)
+	a := writeCsv(t, "a.csv", "v\n1\n1.0\n-0.0\n0\n1.5\n")
+	src := `"` + a + `"`
+
+	g.Expect(ExecuteSql(`select v from ` + src + ` where v = 1`).GetRows()).To(HaveLen(2))
+	g.Expect(ExecuteSql(`select v, count(*) from ` + src + ` group by v`).GetRows()).To(HaveLen(3))
+	g.Expect(ExecuteSql(`select distinct v from ` + src).GetRows()).To(HaveLen(3))
+	g.Expect(firstValue(ExecuteSql(`select count(distinct v) from ` + src))).To(Equal(int64(3)))
+	g.Expect(ExecuteSql(`select 1 from ` + src + ` where v = 1.5 union select 1.0 from ` + src + ` where v = 1.5`).GetRows()).
+		To(HaveLen(1))
+}
+
+func TestUnionChecksColumnTypes(t *testing.T) {
+	g := NewGomegaWithT(t)
+	a := writeCsv(t, "a.csv", "v,w,s\n1,2.5,x\n,3,y\n")
+	src := `"` + a + `"`
+
+	// int and float columns are compatible, and NULLs are compatible with anything
+	g.Expect(ExecuteSql(`select v from ` + src + ` union all select w from ` + src).GetRows()).To(HaveLen(4))
+	g.Expect(ExecuteSql(`select s from ` + src + ` union all select v from ` + src + ` where v is null`).GetRows()).
+		To(HaveLen(3))
+	g.Expect(func() { ExecuteSql(`select v from ` + src + ` union select s from ` + src) }).
+		To(PanicWith(MatchError(ContainSubstring("column 1 in UNION"))))
+
+	// rows of every select are read by the column names of the first select
+	rows := ExecuteSql(`select v from ` + src + ` where v = 1 union all select w as other from ` + src + ` where w = 3`).GetRows()
+	g.Expect(rows).To(HaveLen(2))
+	for _, row := range rows {
+		g.Expect(row.Get("v").IsPresent()).To(BeTrue())
+	}
+}
+
+func TestOrderingIncomparableValuesIsAnError(t *testing.T) {
+	g := NewGomegaWithT(t)
+	a := writeCsv(t, "a.csv", "zip\n12345\n02134\n")
+	src := `"` + a + `"`
+
+	for _, op := range []string{">", "<", ">=", "<=", "=", "<>"} {
+		g.Expect(func() { ExecuteSql(`select zip from ` + src + ` where zip ` + op + ` 10000`) }).
+			To(PanicWith(MatchError(ContainSubstring("cannot compare"))), op)
+	}
+	// IN lists can mix types, items that cannot be compared do not match
+	g.Expect(ExecuteSql(`select zip from ` + src + ` where zip in (12345, 'x')`).GetRows()).To(HaveLen(1))
+	// numeric-looking strings are still compared as numbers
+	g.Expect(ExecuteSql(`select zip from ` + src + ` where zip = '12345'`).GetRows()).To(HaveLen(1))
 }

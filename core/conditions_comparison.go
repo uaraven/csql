@@ -104,32 +104,42 @@ func numericOperand(v Value) (Value, bool) {
 
 // compareValues applies the operator to two values. Numbers compare as numbers (as floats if either is a float),
 // strings compare lexically, and a string compared to a number is coerced if it parses as a number. Any comparison
-// with NULL is false (Evaluate turns it into NULL before getting here). Operands that cannot be compared are never equal and never ordered.
+// with NULL is false (Evaluate turns it into NULL before getting here). Comparing operands that cannot be compared
+// is an error, like in MIN and MAX.
 func (cc ComparisonCondition) compareValues(lv Value, rv Value) bool {
+	result, ok := cc.tryCompareValues(lv, rv)
+	if !ok {
+		panic(errors.NewError(cc.loc, fmt.Sprintf("cannot compare %v and %v in %s", lv, rv, cc)))
+	}
+	return result
+}
+
+// tryCompareValues is compareValues that returns false as the second result if the operands cannot be compared
+func (cc ComparisonCondition) tryCompareValues(lv Value, rv Value) (bool, bool) {
 	if lv.Type() == TypeNull || rv.Type() == TypeNull {
-		return false
+		return false, true
 	}
 	if lv.Type() == TypeString && rv.Type() == TypeString {
-		return getComparator(lv.Value().(string), cc.operator)(rv.Value().(string))
+		return getComparator(lv.Value().(string), cc.operator)(rv.Value().(string)), true
 	}
 	ln, lok := numericOperand(lv)
 	rn, rok := numericOperand(rv)
 	if lok && rok {
 		if ln.Type() == TypeInt && rn.Type() == TypeInt {
-			return getComparator(ln.Value().(int64), cc.operator)(rn.Value().(int64))
+			return getComparator(ln.Value().(int64), cc.operator)(rn.Value().(int64)), true
 		}
-		return getComparator(ln.AsFloat().Value().(float64), cc.operator)(rn.AsFloat().Value().(float64))
+		return getComparator(ln.AsFloat().Value().(float64), cc.operator)(rn.AsFloat().Value().(float64)), true
 	}
 	if lv.Type() == TypeBoolean && rv.Type() == TypeBoolean {
 		switch cc.operator {
 		case equal:
-			return lv.Equals(rv)
+			return lv.Equals(rv), true
 		case notEqual:
-			return !lv.Equals(rv)
+			return !lv.Equals(rv), true
 		}
 		panic(errors.NewError(cc.loc, fmt.Sprintf("unsupported operator for boolean operands in %s", cc)))
 	}
-	return cc.operator == notEqual
+	return false, false
 }
 
 func (cc ComparisonCondition) String() string {

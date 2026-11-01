@@ -55,7 +55,8 @@ func (ie inCondition) Evaluate(context EvaluationContext) Value {
 		v := item.Evaluate(context)
 		if v.Type() == TypeNull {
 			sawNull = true
-		} else if eq.compareValues(left, v) {
+		} else if found, _ := eq.tryCompareValues(left, v); found {
+			// list items that cannot be compared with the value do not match, so the list can have mixed types
 			return ValueTrue
 		}
 	}
