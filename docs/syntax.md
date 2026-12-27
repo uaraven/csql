@@ -10,17 +10,23 @@ Pipe symbol `|` between two expressions means that either left or right expressi
 
 
 ```
-SELECT projection FROM  
-    table [, table]* | join
-WHERE
-    conditions
+SELECT projection
+[FROM sources]
+[WHERE conditions]
 [ UNION ...]
-ORDER BY order_by
-LIMIT number
+[ORDER BY order_by]
+[LIMIT number]
 [INTO [TEMP] destination]
 ```
 
+Omit `FROM` to evaluate expressions once without reading a CSV file.
+For example, `SELECT 54334/12 AS result` returns one row with the value `4527`.
+Column references and `SELECT *` still require a source.
+
 ```
+sources:
+    table [, table]* | join
+
 projection:
     [distinct] column [,column]* 
 

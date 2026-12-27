@@ -151,9 +151,11 @@ func (ae AstTransformer) TransformJoinedSource(ctx *JoinedSource) core.DataSourc
 func (ae AstTransformer) TransformDataSource(ctx *DataSource) core.DataSource {
 	if ctx.TableName != nil {
 		return ae.TransformSourceName(ctx.TableName)
-	} else {
+	}
+	if ctx.Join != nil {
 		return ae.TransformJoinedSource(ctx.Join)
 	}
+	return core.NewSingleRowDataSource()
 }
 
 func (ae AstTransformer) TransformExpression(condition Expression) core.Condition {

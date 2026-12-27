@@ -18,7 +18,7 @@
  */
 grammar Csql;
 
-query: (unionSelects intoClause?)|(dropTempTable) ';'? EOF;
+query: (unionSelects intoClause? | dropTempTable) ';'? EOF;
 
 comparisonOperator: '<' | '<=' | '>' | '>=' | '=' | '!=' | '<>';
 
@@ -106,7 +106,7 @@ sources: dataSource (',' dataSource)*;
 unionSelects:
     selectStatement (K_UNION K_ALL? unionSelects)*;
 
-selectStatement: K_SELECT projection K_FROM sources where? orderBy? limit? groupBy? having?;
+selectStatement: K_SELECT projection (K_FROM sources)? where? orderBy? limit? groupBy? having?;
 
 signedNumber: ( '+' | '-')? NUMERIC_LITERAL;
 

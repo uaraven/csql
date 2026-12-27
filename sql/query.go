@@ -64,7 +64,10 @@ type Select struct {
 
 func (sel Select) String() string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("SELECT %v\nFROM %v", sel.Projection, sel.From))
+	sb.WriteString(fmt.Sprintf("SELECT %v", sel.Projection))
+	if from := sel.From.String(); from != "" {
+		sb.WriteString("\nFROM " + from)
+	}
 	if sel.Filter != nil {
 		sb.WriteString(fmt.Sprintf(" %v", sel.Filter))
 	}
@@ -208,7 +211,8 @@ func (sn SourceName) String() string {
 }
 
 // DataSource is a source for data in the query. It can be either a Table represented by TableName
-// or a result of a join represented as JoinedSource
+// or a result of a join represented as JoinedSource. Its zero value represents
+// a SELECT without a FROM clause.
 type DataSource struct {
 	TableName *SourceName
 	Join      *JoinedSource
@@ -218,7 +222,10 @@ func (ds DataSource) String() string {
 	if ds.TableName != nil {
 		return ds.TableName.String()
 	}
-	return ds.Join.String()
+	if ds.Join != nil {
+		return ds.Join.String()
+	}
+	return ""
 }
 
 type UnionSource struct {
