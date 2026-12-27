@@ -26,6 +26,12 @@ type memDataSource struct {
 	headers DataSourceHeader
 }
 
+// NewSingleRowDataSource provides one row with no columns for SELECT without FROM.
+func NewSingleRowDataSource() DataSource {
+	row := newRowWithId(0, dataSourceHeader{}, nil)
+	return NewMemDataSource("", nil, []Row{row})
+}
+
 func NewMemDataSource(name string, headers []ColumnMetadata, rows []Row) DataSource {
 	ds := &memDataSource{
 		name:  name,

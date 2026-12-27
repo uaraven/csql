@@ -155,7 +155,15 @@ func (c CsqlVisitorImpl) VisitQuery(ctx *parser.QueryContext) interface{} {
 func (c CsqlVisitorImpl) VisitSelectStatement(ctx *parser.SelectStatementContext) interface{} {
 	astSelect := Select{}
 	astSelect.Projection = ctx.Projection().Accept(c).(SelectProjection)
-	astSelect.From = ctx.Sources().Accept(c).(DataSource)
+	if sources := ctx.Sources(); sources != nil {
+		astSelect.From = sources.Accept(c).(DataSource)
+	} else {
+		for _, field := range astSelect.Projection.ProjectionFields {
+			if name := field.NamedField; name != nil {
+				panic(NewError(name.Location, fmt.Sprintf("Cannot select %s without a FROM clause", name)))
+			}
+		}
+	}
 	if ctx.Where() != nil {
 		e := ctx.Where().Accept(c).(Expression)
 		astSelect.Filter = e
